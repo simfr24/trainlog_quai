@@ -37,9 +37,11 @@ filtered.osm.pbf: stations.params
 	osmium merge $(FILTERED) -f pbf -o $@.merged.tmp --overwrite
 	osmium time-filter -F pbf $@.merged.tmp -f pbf -o $@.tmp --overwrite && rm $@.merged.tmp && mv $@.tmp $@
 
-# Trainlog's country shapes, which the build gives each station its country from.
+# Trainlog's country shapes, which the build gives each station its country from. Only
+# downloaded again when Trainlog has newer ones.
 countries.geojson:
-	curl -fsSL -o $@.tmp https://trainlog.me/static/data/countries-filtered.geojson && mv $@.tmp $@
+	curl -fsSL -R $(if $(wildcard countries.geojson),-z $@) -o $@.tmp https://trainlog.me/static/data/countries-filtered.geojson
+	if [ -s $@.tmp ]; then mv $@.tmp $@; else rm -f $@.tmp; fi
 
 import: filtered.osm.pbf countries.geojson
 	docker compose run --rm --build import
@@ -54,4 +56,4 @@ USAGE ?= usage.csv
 usage:
 	docker compose run --rm --build import python3 /data/usage.py /data/$(USAGE)
 
-.PHONY: all download filtered.osm.pbf import build serve usage
+.PHONY: all download filtered.osm.pbf countries.geojson import build serve usage
